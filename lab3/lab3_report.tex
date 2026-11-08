@@ -1,0 +1,355 @@
+\documentclass[14pt,a4paper]{extarticle}
+\usepackage{cmap}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ukrainian]{babel}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{indentfirst}
+\usepackage{booktabs,longtable,array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{setspace}
+
+\linespread{1.15}
+\setlength{\parindent}{1.25cm}
+\emergencystretch=3em
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\captionsetup{labelsep=endash}
+\captionsetup[table]{justification=raggedright,singlelinecheck=false}
+\addto\captionsukrainian{\renewcommand{\figurename}{Рисунок}\renewcommand{\tablename}{Таблиця}}
+
+% ---------- Дані для титульної сторінки ----------
+\newcommand{\University}{Київський національний університет імені Тараса Шевченка}
+\newcommand{\Faculty}{Факультет комп'ютерних наук та кібернетики}
+\newcommand{\Department}{Кафедра теорії та технології програмування}
+\newcommand{\LabNo}{3}
+\newcommand{\Topic}{Наближені методи розв'язання задач на власні значення}
+\newcommand{\Variant}{1}
+\newcommand{\Group}{ТТП-32}
+\newcommand{\Student}{Герілович Михайло}
+\newcommand{\Year}{2026}
+% -------------------------------------------------
+
+\input{report.tex}
+
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\renewcommand{\vec}[1]{\mathbf{#1}}
+
+\begin{document}
+
+% ======================= ТИТУЛЬНА СТОРІНКА =======================
+\begin{titlepage}
+  \singlespacing
+  \centering
+  \University\par
+  \Faculty\par
+  \Department\par
+  \vspace{6.3cm}
+  {\bfseries ЗВІТ\par}
+  до лабораторної роботи № \LabNo\par
+  з дисципліни «Чисельні методи»\par
+  на тему «\Topic»\par
+  Варіант \Variant\par
+  \vspace{4.2cm}
+  \hspace*{10cm}\parbox[t]{\dimexpr\textwidth-10cm}{\raggedright
+    Виконав:\\
+    студент групи \Group\\
+    \Student}
+  \vfill
+  Київ -- \Year
+\end{titlepage}
+\setcounter{page}{2}
+
+\tableofcontents
+\newpage
+
+% ======================= 1. ПОСТАНОВКА ЗАДАЧІ =======================
+\section{Постановка задачі}
+
+Вигадати матрицю $A$ розмірності $5\times5$ з цілих чисел так, щоб вона
+задовольняла умови всіх методів варіанту. Реалізувати наступні алгоритми
+знаходження максимального за модулем власного значення матриці $A$:
+\begin{enumerate}
+  \item метод скалярних добутків;
+  \item нормалізований метод скалярних добутків;
+  \item степеневий метод.
+\end{enumerate}
+Точність $\varepsilon=\EpsVal$.
+
+% ======================= 2. ВСТУП =======================
+\section{Вступ}
+
+Задача знаходження власних значень матриці виникає в багатьох прикладних
+задачах: аналізі коливань механічних систем, дослідженні стійкості розв'язків
+диференціальних рівнянь, методі головних компонент тощо. Часто достатньо
+знайти лише максимальне за модулем власне значення (часткова проблема власних
+значень). Для цього не потрібно шукати корені характеристичного многочлена:
+достатньо ітераційних методів, на кожному кроці яких виконується лише множення
+матриці на вектор.
+
+У роботі реалізовано три такі методи: метод скалярних добутків, нормалізований
+метод скалярних добутків і степеневий метод, та застосовано їх до
+згенерованої цілочисельної матриці $5\times5$.
+
+% ======================= 3. ТЕОРЕТИЧНІ ВІДОМОСТІ =======================
+\section{Теоретичні відомості}
+
+\subsection{Постановка задачі на власні значення}
+
+Нехай $A$~--- квадратна матриця розмірності $n\times n$. Потрібно знайти ті
+значення $\lambda$, при яких задача
+\[
+  A\vec x=\lambda\vec x
+\]
+має ненульовий розв'язок $\vec x\neq0$. Позначимо $\lambda_i$,
+$i=\overline{1,n}$,~--- власні значення матриці $A$, а $\vec x_i$~--- власні
+вектори, які відповідають власним значенням $\lambda_i$.
+
+Усі методи цієї роботи шукають максимальне за модулем власне значення
+$\lambda_1$ за умови
+\begin{equation}\label{eq:cond}
+  |\lambda_1|>|\lambda_2|\geqslant\ldots\geqslant|\lambda_n|.
+\end{equation}
+
+\subsection{Метод скалярних добутків}
+
+Нехай виконується умова \eqref{eq:cond}. Початкове наближення $\vec x^0$
+обираємо довільним, але з означення власного вектора $\vec x^0\neq0$.
+Ітераційний процес методу має вигляд
+\[
+  \vec x^{k+1}=A\vec x^{k},\qquad
+  \lambda_1^{k+1}=\frac{(\vec x^{k+1},\vec x^{k})}{(\vec x^{k},\vec x^{k})}.
+\]
+Умова припинення: $|\lambda_1^{k+1}-\lambda_1^{k}|\leqslant\varepsilon$.
+
+\subsection{Нормалізований метод скалярних добутків}
+
+Для уникнення зростання компонент вектора $\vec x^k$ на кожній ітерації
+використовують нормування. Після знаходження $\vec x^k$ його нормують:
+\[
+  \vec e^{k}=\left(\frac{x_1^k}{\norm{\vec x^{k}}_2};\ldots;\frac{x_n^k}{\norm{\vec x^{k}}_2}\right)^T,
+\]
+і далі працюють уже з нормованим вектором:
+\[
+  \vec x^{k+1}=A\vec e^{k},\qquad
+  \lambda_1^{k+1}=\frac{(\vec x^{k+1},\vec e^{k})}{(\vec e^{k},\vec e^{k})}.
+\]
+Умова припинення та сама: $|\lambda_1^{k+1}-\lambda_1^{k}|\leqslant\varepsilon$.
+
+\subsection{Степеневий метод}
+
+Нехай виконується умова \eqref{eq:cond}. Початкове наближення $\vec x^0\neq0$
+обираємо довільним. Ітераційний процес має вигляд
+\[
+  \vec x^{k+1}=A\vec x^{k},\qquad
+  \lambda_1^{k+1}=\frac{x^{k+1}_m}{x^{k}_m},\quad \forall m:\ 1\leqslant m\leqslant n.
+\]
+Умова припинення: $|\lambda_1^{k+1}-\lambda_1^{k}|\leqslant\varepsilon$.
+
+Як і в прикладі з конспекту, для уникнення зростання компонент вектор
+нормується за нормою $\norm{\cdot}_\infty$:
+$\vec e^k=\vec x^k/\norm{\vec x^k}_\infty$, $\vec x^{k+1}=A\vec e^k$,
+$\lambda_1^{k+1}=x^{k+1}_m/e^k_m$. Номер $m$ обирається як номер найбільшої
+за модулем компоненти $\vec e^{k}$; для неї $|e^k_m|=1$, тому ділення на нуль
+неможливе.
+
+\subsection{Умови застосовності}
+
+Для всіх трьох методів необхідно:
+\begin{itemize}
+  \item існування строго домінуючого за модулем власного значення
+        \eqref{eq:cond};
+  \item $\vec x^0\neq0$, причому $\vec x^0$ не ортогональний власному вектору
+        $\vec x_1$, що відповідає $\lambda_1$.
+\end{itemize}
+Якщо $A=A^T>0$, то всі власні значення матриці дійсні й додатні, тож
+$\lambda_1=\lambda_{\max}(A)$.
+
+% ======================= 4. ОБЧИСЛЕННЯ =======================
+\section{Обчислювальний експеримент}
+
+Програму написано мовою Python~3 з використанням бібліотеки NumPy; лістинг
+наведено в додатку~А. Матриця генерується за зерном генератора, яке задається
+константою \texttt{SEED} на початку програми або параметром
+\texttt{-{}-seed}. Усі числа в цьому розділі програма записує у файл
+\texttt{report.tex} автоматично, тому вони збігаються з виводом програми.
+
+\subsection{Генерація матриці та перевірка умов}
+
+Генератор будує симетричну матрицю: позадіагональні елементи
+$a_{ij}=a_{ji}$~--- випадкові цілі числа з $[1;4]$, діагональний
+елемент~--- випадкове ціле число, строго більше за суму позадіагональних
+елементів рядка. Додатково відкидаються матриці, у яких
+$|\lambda_2/\lambda_1|>0{,}75$, щоб $\lambda_1$ чітко домінувало.
+
+Отримано (зерно генератора \texttt{seed=\UserSeed}):
+\[
+  A=\MatA .
+\]
+
+\textbf{1. Симетричність.} $a_{ij}=a_{ji}$ для всіх $i,j$, отже $A=A^T$.
+
+\textbf{2. Додатна визначеність.} За критерієм Сильвестра обчислимо кутові
+мінори:
+\[
+  \Minors .
+\]
+Усі мінори додатні, отже $A>0$, і всі власні значення матриці дійсні та
+додатні. Це підтверджує і строга діагональна перевага з додатною діагоналлю:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$i$ & $a_{ii}$ & $\sum_{j\neq i}|a_{ij}|$ & перевірка \\
+\midrule
+\DominanceRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{3. Домінуюче власне значення.} Еталонні власні значення, обчислені
+функцією \texttt{numpy.\allowbreak linalg.\allowbreak eigvals} (у порядку
+спадання модуля): $\EigList$. Отже,
+$|\lambda_1|=\LamOne>|\lambda_2|=\LamTwo$, і умова \eqref{eq:cond}
+виконується.
+
+\textbf{4. Початкове наближення.} Для всіх методів $\vec x^0=\XZero$. Усі
+елементи матриці додатні, тому за теоремою Перрона--Фробеніуса власний вектор
+$\vec x_1$ має додатні компоненти, і
+$(\vec x^0,\vec x_1)>0$, тобто $\vec x^0$ не ортогональний $\vec x_1$.
+
+Таким чином, матриця задовольняє умови всіх трьох методів. У таблицях нижче
+$k$~--- номер ітерації,
+$\Delta_k=|\lambda_1^{k}-\lambda_1^{k-1}|$.
+
+\subsection{Метод скалярних добутків}
+
+Розпишемо перші дві ітерації. Початкове наближення $\vec x^0=\XZero$.
+
+\ScalWork
+
+Результати всіх ітерацій наведено в таблиці нижче.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Ітерації методу скалярних добутків}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{c|ccccc|c|c}
+\toprule
+$k$ & $x_1^k$ & $x_2^k$ & $x_3^k$ & $x_4^k$ & $x_5^k$ & $\lambda_1^k$ & $\Delta_k$\\
+\midrule
+\ScalRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Умова припинення виконалась на ітерації $k=\ScalIt$:
+\[
+  \lambda_{\max}(A)\approx\ScalLam .
+\]
+
+\subsection{Нормалізований метод скалярних добутків}
+
+Розпишемо перші дві ітерації. Початкове наближення $\vec x^0=\XZero$.
+
+\NormWork
+
+Результати всіх ітерацій наведено в таблиці нижче.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Ітерації нормалізованого методу скалярних добутків}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c|ccccc|c|c}
+\toprule
+$k$ & $e_1^k$ & $e_2^k$ & $e_3^k$ & $e_4^k$ & $e_5^k$ & $\lambda_1^k$ & $\Delta_k$\\
+\midrule
+\NormRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Умова припинення виконалась на ітерації $k=\NormIt$:
+\[
+  \lambda_{\max}(A)\approx\NormLam .
+\]
+
+\subsection{Степеневий метод}
+
+Розпишемо перші дві ітерації. Початкове наближення $\vec x^0=\XZero$.
+
+\PowWork
+
+Результати всіх ітерацій наведено в таблиці нижче.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Ітерації степеневого методу}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c|c|ccccc|c|c}
+\toprule
+$k$ & $m$ & $e_1^k$ & $e_2^k$ & $e_3^k$ & $e_4^k$ & $e_5^k$ & $\lambda_1^k$ & $\Delta_k$\\
+\midrule
+\PowRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Умова припинення виконалась на ітерації $k=\PowIt$:
+\[
+  \lambda_{\max}(A)\approx\PowLam .
+\]
+
+\subsection{Порівняння методів}
+
+\begin{table}[H]
+\centering\small
+\caption{Зведені результати ($\lambda_1^{\text{numpy}}=\LamOne$)}
+\begin{tabular}{lccc}
+\toprule
+Метод & $\lambda_{\max}$ & Ітерацій & $|\lambda_{\max}-\lambda_1^{\text{numpy}}|$\\
+\midrule
+Скалярних добутків & $\ScalLam$ & \ScalIt & $\ScalErr$\\
+Нормалізований скалярних добутків & $\NormLam$ & \NormIt & $\NormErr$\\
+Степеневий & $\PowLam$ & \PowIt & $\PowErr$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================= 5. ВИСНОВКИ =======================
+\section{Висновки}
+
+У роботі реалізовано метод скалярних добутків, нормалізований метод скалярних
+добутків і степеневий метод знаходження максимального за модулем власного
+значення та застосовано їх до згенерованої (\texttt{seed=\UserSeed})
+симетричної цілочисельної матриці $5\times5$. Матрицю побудовано симетричною
+зі строгою діагональною перевагою та додатними елементами, завдяки чому вона
+задовольняє умови всіх трьох методів: $A=A^T>0$ і $\lambda_1$ строго домінує
+за модулем.
+
+Усі три методи зупинились за умовою
+$|\lambda_1^{k+1}-\lambda_1^{k}|\leqslant\varepsilon=\EpsVal$ і дали значення
+$\lambda_{\max}(A)$, що узгоджується з еталонним значенням $\LamOne$,
+знайденим функцією NumPy, з точністю порядку $\varepsilon$.
+
+Метод скалярних добутків і нормалізований метод дали однакові наближення,
+оскільки відношення скалярних добутків не змінюється при множенні вектора на
+число. Проте в ненормалізованому методі компоненти вектора $\vec x^k$
+швидко зростають (табл.~1), що при більшій кількості ітерацій може призвести
+до переповнення, тому на практиці доцільно використовувати нормалізований
+варіант. \FasterText
+
+% ======================= ДОДАТОК =======================
+\newpage
+\appendix
+\section*{Додаток А. Лістинг програми}
+\addcontentsline{toc}{section}{Додаток А. Лістинг програми}
+
+\VerbatimInput[fontsize=\scriptsize, numbers=left, numbersep=4pt, frame=single]{lab3.py}
+
+\end{document}
