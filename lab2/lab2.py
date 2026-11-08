@@ -63,8 +63,6 @@ def is_tridiagonal(A):
 
 
 def to_sweep_coeffs(A, b):
-    """Перехід до позначень конспекту:
-       a_i y_{i-1} - c_i y_i + b_i y_{i+1} = -f_i,  i = 0..n."""
     n = len(A)
     a = [0.0] + [A[i][i - 1] for i in range(1, n)]
     c = [-A[i][i] for i in range(n)]
