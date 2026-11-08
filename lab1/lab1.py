@@ -26,11 +26,12 @@ def sgn(v):
     return (v > 0) - (v < 0)
 
 
-def dichotomy(a, b, eps):
+def dichotomy(a, b, iterations):
     """Метод ділення навпіл. Повертає список (n, a_n, b_n, x_n, f(x_n), |x_n - x_{n-1}|)."""
     x = (a + b) / 2
-    rows = [(0, a, b, x, f(x), None)]
+    rows = [(0, a, b, x, f(x))]
     n = 0
+    iternationsCounter = 0
     while True:
         n += 1
         if sgn(f(a)) == sgn(f(x)):
@@ -38,26 +39,28 @@ def dichotomy(a, b, eps):
         else:
             b = x
         x_new = (a + b) / 2
-        delta = abs(x_new - x)
         x = x_new
-        rows.append((n, a, b, x, f(x), delta))
-        if delta <= eps:
+        rows.append((n, a, b, x, f(x)))
+        iternationsCounter += 1
+        if iternationsCounter == iterations:
             return rows
 
 
-def relaxation(x0, tau, eps, sign=-1):
+def relaxation(x0, tau, iterations, sign=-1):
     """Метод релаксації x_{n+1} = x_n + sign*tau*f(x_n).
     Повертає список (n, x_n, f(x_n), |x_n - x_{n-1}|)."""
     x = x0
     rows = [(0, x, f(x), None)]
     n = 0
+    iternationsCounter = 0
     while True:
         n += 1
         x_new = x + sign * tau * f(x)
         delta = abs(x_new - x)
         x = x_new
         rows.append((n, x, f(x), delta))
-        if delta <= eps:
+        iternationsCounter += 1
+        if iternationsCounter == iterations:
             return rows
 
 
@@ -74,8 +77,7 @@ def main():
 
     # ---------- Дихотомія ----------
     n_apr_dich = math.floor(math.log2((B - A) / EPS))
-    dich = dichotomy(A, B, EPS)
-    n_post_dich = dich[-1][0]
+    dich = dichotomy(A, B, n_apr_dich)
 
     # ---------- Релаксація ----------
     # f'(x) = 3 + sin x зростає на [0; 1], тому
@@ -85,19 +87,19 @@ def main():
     q = (M1 - m1) / (M1 + m1)
     dist0 = max(X0 - A, B - X0)   # оцінка |x0 - x*|
     n_apr_rel = math.floor(math.log(dist0 / EPS) / math.log(1 / q)) + 1
-    rel = relaxation(X0, tau, EPS, sign=-1)   # f'(x) > 0 -> знак «-»
-    n_post_rel = rel[-1][0]
+    rel = relaxation(X0, tau, n_apr_rel, sign=-1)   # f'(x) > 0 -> знак «-»
+    for i in rel:
+        if i[-1] != None and i[-1] <= EPS:
+            n_post_rel = i[0]
+            break
 
     print(f"f(a) = {f(A):.6f}, f(b) = {f(B):.6f}")
     print(f"Еталонний корінь x* = {x_star:.15f}")
     print("\nДихотомія:")
-    print(f"{'n':>3} {'a_n':>12} {'b_n':>12} {'x_n':>12} {'f(x_n)':>13} {'|x_n-x_n-1|':>12}")
-    for n, a, b, x, fx, d in dich:
-        ds = "—" if d is None else f"{d:.6e}"
-        print(f"{n:>3} {a:12.8f} {b:12.8f} {x:12.8f} {fx:13.6e} {ds:>12}")
+    print(f"{'n':>3} {'a_n':>12} {'b_n':>12} {'x_n':>12} {'f(x_n)':>13}")
+    for n, a, b, x, fx in dich:
+        print(f"{n:>3} {a:12.8f} {b:12.8f} {x:12.8f} {fx:13.6e}")
     print(f"Апріорна оцінка: n >= [log2((b-a)/eps)] = [{math.log2((B - A) / EPS):.4f}] = {n_apr_dich}")
-    print(f"Апостеріорна оцінка: {n_post_dich}; x* ~ {dich[-1][3]:.8f}; "
-          f"|x_n - x*| = {abs(dich[-1][3] - x_star):.3e}")
 
     print("\nРелаксація:")
     print(f"m1 = {m1:.6f}, M1 = {M1:.6f}, tau0 = {tau:.6f}, q0 = {q:.6f}")
