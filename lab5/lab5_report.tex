@@ -1,0 +1,402 @@
+\documentclass[14pt,a4paper]{extarticle}
+\usepackage{cmap}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ukrainian]{babel}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{indentfirst}
+\usepackage{booktabs,longtable,array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{setspace}
+
+\linespread{1.15}
+\setlength{\parindent}{1.25cm}
+\emergencystretch=3em
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\captionsetup{labelsep=endash}
+\captionsetup[table]{justification=raggedright,singlelinecheck=false}
+\addto\captionsukrainian{\renewcommand{\figurename}{Рисунок}\renewcommand{\tablename}{Таблиця}}
+
+% ---------- Дані для титульної сторінки ----------
+\newcommand{\University}{Київський національний університет імені Тараса Шевченка}
+\newcommand{\Faculty}{Факультет комп'ютерних наук та кібернетики}
+\newcommand{\Department}{Кафедра теорії та технології програмування}
+\newcommand{\LabNo}{5}
+\newcommand{\Topic}{Природний кубічний інтерполяційний сплайн}
+\newcommand{\Variant}{5}
+\newcommand{\Group}{ТТП-32}
+\newcommand{\Student}{Герілович Михайло}
+\newcommand{\Year}{2026}
+% -------------------------------------------------
+
+\input{results.tex}
+
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+
+\begin{document}
+
+% ======================= ТИТУЛЬНА СТОРІНКА =======================
+\begin{titlepage}
+  \singlespacing
+  \centering
+  \University\par
+  \Faculty\par
+  \Department\par
+  \vspace{6.3cm}
+  {\bfseries ЗВІТ\par}
+  до лабораторної роботи № \LabNo\par
+  з дисципліни «Чисельні методи»\par
+  на тему «\Topic»\par
+  Варіант \Variant\par
+  \vspace{4.2cm}
+  \hspace*{10cm}\parbox[t]{\dimexpr\textwidth-10cm}{\raggedright
+    Виконав:\\
+    студент групи \Group\\
+    \Student}
+  \vfill
+  Київ -- \Year
+\end{titlepage}
+\setcounter{page}{2}
+
+\tableofcontents
+\newpage
+
+% ======================= 1. ПОСТАНОВКА ЗАДАЧІ =======================
+\section{Постановка задачі}
+
+Побудувати природний кубічний інтерполяційний сплайн для тієї ж функції, на
+тому ж проміжку та по тих самих вузлах, що й у лабораторній роботі №4:
+\[
+  f(x)=2^x,\qquad x\in[0;2],
+\]
+таблична функція задана у $\NNodes$ вузлах нерівномірної сітки. Навести всі
+необхідні графіки та оцінити похибку наближення.
+
+% ======================= 2. ВСТУП =======================
+\section{Вступ}
+
+Інтерполяція одним многочленом за великою кількістю вузлів дає многочлен
+високого степеня, який може сильно осцилювати між вузлами. Альтернативою є
+кусково-поліноміальна інтерполяція: на кожному відрізку між сусідніми вузлами
+будується многочлен невисокого степеня. Кусково-лінійна інтерполяція проста,
+але її графік має зломи у вузлах; ермітова кубічна інтерполяція гладка, але
+вимагає знання похідних $f'(x_i)$.
+
+Кубічний сплайн поєднує переваги цих підходів: він складається з кубічних
+многочленів, має неперервні першу й другу похідні на всьому проміжку і
+будується лише за значеннями функції у вузлах. Природний сплайн додатково
+задовольняє умову $s''(a)=s''(b)=0$. У роботі побудовано природний кубічний
+сплайн для функції $2^x$ за $\NNodes$ вузлами лабораторної роботи №4 і
+досліджено його похибку.
+
+% ======================= 3. ТЕОРЕТИЧНІ ВІДОМОСТІ =======================
+\section{Теоретичні відомості}
+
+\subsection{Означення сплайна}
+
+Нехай на проміжку $[a;b]$ задано сітку вузлів
+$a=x_0<x_1<\ldots<x_{n-1}<x_n=b$, а функція $f(x)$ задана своїми значеннями
+$f(x_i)=f_i$, $i=\overline{0,n}$. Функція $s(x)$ називається сплайном
+степеня $m$ дефекту $k$, якщо:
+\begin{enumerate}
+  \item $s(x)$~--- многочлен степеня $m$ для кожного $x\in[x_{i-1};x_i]$,
+        $i=\overline{1,n}$;
+  \item $s(x)\in C^{m-k}_{[a;b]}$;
+  \item $s(x_i)=f(x_i)=f_i$, $i=\overline{0,n}$.
+\end{enumerate}
+
+\subsection{Природний кубічний сплайн}
+
+Інтерполяційним природним кубічним сплайном називається функція, для якої
+виконуються умови:
+\begin{enumerate}
+  \item $s(x)$~--- многочлен степеня 3 для $x\in[x_{i-1};x_i]$,
+        $i=\overline{1,n}$;
+  \item $s(x)\in C^{2}_{[a;b]}$;
+  \item $s(x_i)=f(x_i)$, $i=\overline{0,n}$;
+  \item $s''(a)=s''(b)=0$~--- умова природності.
+\end{enumerate}
+
+Позначимо $h_i=x_i-x_{i-1}$, $i=\overline{1,n}$. На відрізку
+$[x_{i-1};x_i]$ сплайн шукаємо у вигляді
+\begin{equation}\label{eq:piece}
+  s_i(x)=a_i+b_i(x-x_i)+\frac{c_i}{2}(x-x_i)^2+\frac{d_i}{6}(x-x_i)^3 .
+\end{equation}
+Звідси $s_i(x_i)=a_i$, $s_i'(x_i)=b_i$, $s_i''(x_i)=c_i$, тобто $c_i$~---
+значення другої похідної сплайна у вузлі $x_i$.
+
+Коефіцієнти $c_i$ знаходяться з тридіагональної системи лінійних
+алгебраїчних рівнянь
+\begin{equation}\label{eq:system}
+  h_i c_{i-1}+2(h_i+h_{i+1})c_i+h_{i+1}c_{i+1}
+  =6\left(\frac{f_{i+1}-f_i}{h_{i+1}}-\frac{f_i-f_{i-1}}{h_i}\right),
+  \quad i=\overline{1,n-1},
+\end{equation}
+\[
+  c_0=c_n=0 .
+\]
+Решта коефіцієнтів знаходиться за формулами
+\begin{equation}\label{eq:coef}
+  a_i=f_i,\qquad
+  d_i=\frac{c_i-c_{i-1}}{h_i},\qquad
+  b_i=\frac{h_i}{2}c_i-\frac{h_i^2}{6}d_i+\frac{f_i-f_{i-1}}{h_i},
+  \qquad i=\overline{1,n}.
+\end{equation}
+
+\subsection{Метод прогонки}
+
+Система \eqref{eq:system} має $n-1$ невідомих $c_1,\ldots,c_{n-1}$ і
+тридіагональну матрицю. Запишемо $i$-те рівняння як
+$A_ic_{i-1}+C_ic_i+B_ic_{i+1}=F_i$, де $A_i=h_i$ ($A_1=0$),
+$C_i=2(h_i+h_{i+1})$, $B_i=h_{i+1}$ ($B_{n-1}=0$). Розв'язок шукаємо у
+вигляді $c_i=\alpha_ic_{i+1}+\beta_i$.
+
+\textbf{Прямий хід:}
+\[
+  \alpha_i=-\frac{B_i}{C_i+A_i\alpha_{i-1}},\qquad
+  \beta_i=\frac{F_i-A_i\beta_{i-1}}{C_i+A_i\alpha_{i-1}},\qquad
+  i=\overline{1,n-1},\quad \alpha_0=\beta_0=0 .
+\]
+
+\textbf{Зворотний хід:}
+\[
+  c_{n-1}=\beta_{n-1},\qquad c_i=\alpha_ic_{i+1}+\beta_i,\quad
+  i=n-2,\ldots,1 .
+\]
+
+\textbf{Умова застосовності.} Метод прогонки коректний і стійкий, якщо
+матриця має діагональну перевагу: $|C_i|\geqslant|A_i|+|B_i|$, причому
+хоча б для одного $i$ нерівність строга. Для системи \eqref{eq:system}
+\[
+  |C_i|=2(h_i+h_{i+1})>h_i+h_{i+1}=|A_i|+|B_i|,
+\]
+тобто перевага строга для будь-якої сітки. Отже, система \eqref{eq:system}
+завжди має єдиний розв'язок, і природний кубічний сплайн існує та єдиний.
+
+\subsection{Похибка}
+
+Для функції $f\in C^4[a;b]$ і сплайна з точними крайовими умовами
+($s''(a)=f''(a)$, $s''(b)=f''(b)$ або $s'(a)=f'(a)$, $s'(b)=f'(b)$)
+похибка має порядок $O(h^4)$, $h=\max_i h_i$, як і для ермітової кубічної
+інтерполяції ($\norm{f-\Phi_3}_{C[a;b]}\leqslant M_4h^4/384$). Умова
+природності $s''(a)=s''(b)=0$ збігається з точною лише тоді, коли
+$f''(a)=f''(b)=0$. Інакше біля кінців проміжку з'являється додаткова
+похибка порядку $O(h^2)$, яка швидко згасає при віддаленні від кінців.
+
+% ======================= 4. ОБЧИСЛЕННЯ =======================
+\section{Обчислення та експерименти}
+
+Програму написано мовою Python~3 з використанням бібліотек NumPy і
+Matplotlib; лістинг наведено в додатку~А. Вузли генеруються тим самим
+генератором, що й у лабораторній роботі №4, за зерном, яке задається
+константою \texttt{SEED} на початку програми або параметром
+\texttt{-{}-seed}. Усі числа в цьому розділі програма записує у файл
+\texttt{results.tex} автоматично, тому вони збігаються з виводом програми.
+
+\subsection{Таблична функція}
+
+Генератор залишає кінці $x_0=0$, $x_{\NInt}=2$ і обирає $\NInt-1$
+випадкових внутрішніх вузлів (з точністю до $0{,}01$); сітки з кроком,
+меншим за $0{,}08$, або з відношенням $\max h_i/\min h_i<2$ відкидаються,
+щоб сітка була явно нерівномірною. Для \texttt{seed=\UserSeed} отримано
+$\NNodes$ вузлів, крок змінюється від $\HMin$ до $\HMax$.
+
+\begin{table}[H]
+\centering
+\caption{Таблична функція $f(x)=2^x$}
+\begin{tabular}{cccc}
+\toprule
+$i$ & $x_i$ & $f_i=2^{x_i}$ & $h_i=x_i-x_{i-1}$\\
+\midrule
+\NodeRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Система для коефіцієнтів $c_i$}
+
+Для $n=\NInt$ система \eqref{eq:system} складається з $\NInt-1$ рівнянь.
+Наприклад, при $i=1$ (з урахуванням $c_0=0$):
+\[
+\begin{aligned}
+  \FirstEq ,
+\end{aligned}
+\]
+\[
+  \FirstEqNum .
+\]
+
+Діагональна перевага матриці системи, яка гарантує коректність методу
+прогонки:
+
+\begin{table}[H]
+\centering
+\caption{Перевірка діагональної переваги}
+\begin{tabular}{cccc}
+\toprule
+$i$ & $|C_i|$ & $|A_i|+|B_i|$ & перевірка\\
+\midrule
+\DominanceRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Коефіцієнти системи, прогонкові коефіцієнти та розв'язок наведено в
+таблиці нижче.
+
+\begin{table}[H]
+\centering\small
+\caption{Тридіагональна система та метод прогонки}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{cccccccc}
+\toprule
+$i$ & $A_i$ & $C_i$ & $B_i$ & $F_i$ & $\alpha_i$ & $\beta_i$ & $c_i$\\
+\midrule
+\SystemRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Коефіцієнти сплайна}
+
+Решту коефіцієнтів обчислюємо за формулами \eqref{eq:coef}. Наприклад, для
+першого відрізка:
+\[
+\begin{aligned}
+  \FirstPiece .
+\end{aligned}
+\]
+
+\begin{table}[H]
+\centering\small
+\caption{Коефіцієнти природного кубічного сплайна}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{cccccc}
+\toprule
+$i$ & $[x_{i-1};x_i]$ & $a_i$ & $b_i$ & $c_i$ & $d_i$\\
+\midrule
+\CoefRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Підставивши коефіцієнти у \eqref{eq:piece}, отримуємо сплайн (коефіцієнти
+округлено до $10^{-4}$):
+{\footnotesize
+\[
+  s(x)=\begin{cases}
+  \SplinePieces
+  \end{cases}
+\]
+}
+
+\subsection{Перевірка умов сплайна}
+
+Програма перевіряє, що побудована функція справді є природним кубічним
+сплайном:
+\begin{itemize}
+  \item інтерполяційні умови: $\max_i|s(x_i)-f_i|=\NodeErr$;
+  \item неперервність у внутрішніх вузлах (максимальні розриви):
+        $s$~--- $\JumpS$, $s'$~--- $\JumpDS$, $s''$~--- $\JumpDDS$;
+  \item умова природності: $|s''(0)|=\SppA$, $|s''(2)|=\SppB$.
+\end{itemize}
+Розриви мають порядок похибки округлення машинної арифметики, тобто
+$s\in C^2_{[0;2]}$. Додатково результат порівняно з
+\texttt{scipy.\allowbreak interpolate.\allowbreak CubicSpline} з крайовими
+умовами \texttt{bc\_type="natural"}: максимальна різниця на $[0;2]$
+становить $\ScipyDiff$.
+
+\subsection{Графіки}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/spline.pdf}
+  \caption{Функція $f(x)=2^x$, природний кубічний сплайн $s(x)$ і вузли
+  інтерполяції}
+\end{figure}
+
+На рисунку~1 графіки $f(x)$ і $s(x)$ візуально збігаються на всьому
+проміжку, тому похибку подано окремо.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/error.pdf}
+  \caption{Похибка $s(x)-f(x)$}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/second_derivative.pdf}
+  \caption{Друга похідна сплайна $s''(x)$ і функції $f''(x)$}
+\end{figure}
+
+Друга похідна сплайна є неперервною кусково-лінійною функцією, яка
+проходить через точки $(x_i,c_i)$. Усередині проміжку вона близька до
+$f''(x)$, але біля кінців примусово прямує до нуля, тоді як
+$f''(0)=\FppA$ і $f''(2)=\FppB$.
+
+\subsection{Аналіз похибки}
+
+\begin{table}[H]
+\centering
+\caption{Похибка в серединах відрізків $\bar x_i=(x_{i-1}+x_i)/2$}
+\begin{tabular}{cccc}
+\toprule
+$\bar x_i$ & $f(\bar x_i)$ & $s(\bar x_i)$ & $|s(\bar x_i)-f(\bar x_i)|$\\
+\midrule
+\MidRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Максимальна похибка на $[0;2]$ (за $20001$ точкою):
+\[
+  \max_{x\in[0;2]}|s(x)-f(x)|\approx\MaxErr,\quad\text{досягається при }
+  x\approx\MaxErrX .
+\]
+Якщо відкинути крайні відрізки, тобто розглядати лише
+$[\InnerFrom;\InnerTo]$, похибка становить $\MaxErrInner$.
+
+Найбільша похибка припадає на довгі відрізки біля кінців проміжку, особливо
+біля $x=2$: там великий крок $h_i$ і найбільше значення $f''(2)=\FppB$, яке
+природна умова замінює нулем. Усередині проміжку на коротких відрізках
+похибка на кілька порядків менша, що узгоджується з оцінкою $O(h^4)$.
+
+% ======================= 5. ВИСНОВКИ =======================
+\section{Висновки}
+
+У роботі побудовано природний кубічний інтерполяційний сплайн для функції
+$f(x)=2^x$ на проміжку $[0;2]$ за $\NNodes$ вузлами нерівномірної сітки
+лабораторної роботи №4. Коефіцієнти $c_i$ знайдено з тридіагональної
+системи методом прогонки; матриця системи має строгу діагональну перевагу,
+тому розв'язок існує, єдиний, а метод прогонки стійкий. Решту коефіцієнтів
+обчислено за явними формулами.
+
+Програмна перевірка підтвердила, що побудована функція інтерполює $f$ у
+вузлах, має неперервні $s$, $s'$, $s''$ і задовольняє умову
+$s''(0)=s''(2)=0$; результат збігається з бібліотечною реалізацією SciPy з
+точністю до похибки округлення.
+
+Максимальна похибка наближення становить $\MaxErr$, а на внутрішніх
+відрізках~--- $\MaxErrInner$. Найбільша похибка зосереджена біля кінців
+проміжку, бо для $2^x$ друга похідна на кінцях не дорівнює нулю, і умова
+природності вносить там додаткову похибку. Якщо значення $f''$ або $f'$ на
+кінцях відомі, точніший результат дає сплайн з відповідними крайовими
+умовами.
+
+% ======================= ДОДАТОК =======================
+\newpage
+\appendix
+\section*{Додаток А. Лістинг програми}
+\addcontentsline{toc}{section}{Додаток А. Лістинг програми}
+
+\VerbatimInput[fontsize=\scriptsize, numbers=left, numbersep=4pt, frame=single]{lab5.py}
+
+\end{document}
