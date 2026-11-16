@@ -6,7 +6,6 @@
   3) Якобі (точність eps задає користувач).
 """
 import argparse
-import math
 import random
 
 import numpy as np
@@ -96,10 +95,10 @@ def jacobi_dominance(A):
 def gauss_full_pivot(A, b, log=None):
     """Прямий хід: на k-му кроці шукаємо max|a_ij|, i,j >= k, переставляємо
     рядки k <-> l та стовпці k <-> m (зі стовпцями переставляються і номери
-    змінних), ділимо k-й рядок на ведучий елемент (m_kk = 1/ã_kk) і
-    виключаємо x_k з нижніх рядків (m_ik = -ã_ik/ã_kk).
+    змінних), ділимо k-й рядок на ведучий елемент (m_kk = 1/a_kk) і
+    виключаємо x_k з нижніх рядків (m_ik = -a_ik/a_kk).
     Зворотний хід: x_n = a_{n,n+1}, x_i = a_{i,n+1} - sum_{j>i} a_ij x_j.
-    det A = (-1)^p * ã_11 * ã_22 * ... * ã_nn, p -- кількість перестановок."""
+    det A = (-1)^p * a_11 * a_22 * ... * a_nn, p -- кількість перестановок."""
     n = len(A)
     M = np.hstack([A.astype(float), b.reshape(-1, 1).astype(float)])
     perm = list(range(n))          # perm[k] -- номер змінної, що стоїть у k-му стовпці
@@ -191,25 +190,6 @@ def jacobi(A, b, eps, x0=None, max_iter=10_000):
     raise RuntimeError("Метод Якобі не збігся за max_iter ітерацій")
 
 
-def jacobi_matrix(A):
-    D = np.diag(np.diag(A))
-    return -np.linalg.inv(D) @ (A - D)
-
-
-def jacobi_apriori(A, b, eps, x0=None):
-    """Апріорна оцінка з принципу стискаючих відображень:
-       ||x^k - x*|| <= q^k/(1-q) ||x^1 - x^0||, q = ||B||_inf < 1
-       => k >= ln(eps (1-q) / ||x^1 - x^0||) / ln q."""
-    B = jacobi_matrix(A)
-    q = np.max(np.sum(np.abs(B), axis=1))
-    n = len(A)
-    x0 = np.zeros(n) if x0 is None else np.array(x0, dtype=float)
-    x1 = B @ x0 + b / np.diag(A)
-    d = np.max(np.abs(x1 - x0))
-    k = math.ceil(math.log(eps * (1 - q) / d) / math.log(q))
-    return max(k, 1), q
-
-
 # ---------------------------------------------------------------------------
 def read_eps(cli_eps):
     if cli_eps is not None:
@@ -262,13 +242,12 @@ def main():
     print("Точний розв'язок x*:", x_star.astype(int))
 
     tri = is_tridiagonal(A)
-    st_ok, st_rows = sweep_stability(A)
+    st_ok, _ = sweep_stability(A)
     jc_ok, jc_rows = jacobi_dominance(A)
     print(f"\nТридіагональна: {tri}; умова стійкості прогонки: {st_ok}; "
           f"діагональна перевага (Якобі): {jc_ok}")
     for i, (d, s) in enumerate(jc_rows):
         print(f"  рядок {i + 1}: |a_ii| = {d:.0f} {'>' if d > s else '>='} {s:.0f} = sum|a_ij|")
-    print(f"det A (numpy) = {np.linalg.det(A):.6f}, cond_inf(A) = {np.linalg.cond(A, np.inf):.6f}")
 
     # --- Гаус
     log = []
@@ -297,13 +276,8 @@ def main():
 
     # --- Якобі
     eps = read_eps(args.eps)
-    B = jacobi_matrix(A)
-    rho = max(abs(np.linalg.eigvals(B)))
-    k_ap, q = jacobi_apriori(A, b, eps)
     xj, it, hist = jacobi(A, b, eps)
     print(f"\n=== Метод Якобі, eps = {eps:g} ===")
-    print(f"q = ||B||_inf = {q:.6f} < 1, спектральний радіус rho(B) = {rho:.6f} < 1")
-    print(f"Апріорна оцінка кількості ітерацій: k >= {k_ap}")
     for k, x, d in hist:
         ds = "" if k == 0 else f"  ||x^k - x^(k-1)|| = {d:.3e}"
         print(f"k = {k:3d}: {fmt_vec(x, 8)}{ds}")
@@ -312,8 +286,8 @@ def main():
           f"||Ax - b||_inf = {np.max(np.abs(A @ xj - b)):.3e}")
 
     if args.tex:
-        write_tex(args.tex, A, b, x_star, st_rows, jc_rows, log, xg, detg, p,
-                  xs, dets, alpha, beta, z, eps, q, rho, k_ap, xj, it, hist, args.seed)
+        write_tex(args.tex, A, b, x_star, jc_rows, log, xg, detg, p,
+                  xs, dets, alpha, beta, z, eps, xj, it, hist, args.seed)
         print(f"\nТаблиці для звіту збережено у {args.tex}")
 
 
@@ -352,17 +326,14 @@ def bmatrix(M, d=None, aug=False, int_small=False):
     return "\\begin{pmatrix}" + " \\\\ ".join(rows) + "\\end{pmatrix}"
 
 
-def write_tex(path, A, b, x_star, st_rows, jc_rows, log, xg, detg, p,
-              xs, dets, alpha, beta, z, eps, q, rho, k_ap, xj, it, hist, seed):
+def write_tex(path, A, b, x_star, jc_rows, log, xg, detg, p,
+              xs, dets, alpha, beta, z, eps, xj, it, hist, seed):
     n = len(A)
     L = []
     w = L.append
     w("% Згенеровано lab2.py -- не редагувати вручну")
     w(f"\\newcommand{{\\UserSeed}}{{{seed}}}")
     w(f"\\newcommand{{\\MatA}}{{{bmatrix(A)}}}")
-    w(f"\\newcommand{{\\CondA}}{{{num(np.linalg.cond(A, np.inf), 4)}}}")
-    w(f"\\newcommand{{\\NormA}}{{{num(np.linalg.norm(A, np.inf), 0).replace('{,}', '')}}}")
-    w(f"\\newcommand{{\\NormAinv}}{{{num(np.linalg.norm(np.linalg.inv(A), np.inf), 6)}}}")
     w(f"\\newcommand{{\\VecB}}{{{bmatrix([[v] for v in b])}}}")
     w(f"\\newcommand{{\\VecXstar}}{{{bmatrix([[v] for v in x_star])}}}")
     w(f"\\newcommand{{\\AugAb}}{{{bmatrix(np.hstack([A, b.reshape(-1, 1)]), aug=True)}}}")
@@ -422,28 +393,15 @@ def write_tex(path, A, b, x_star, st_rows, jc_rows, log, xg, detg, p,
 
     # Якобі
     w(f"\\newcommand{{\\JacEps}}{{{sci(eps).replace('1{,}00\\cdot ', '')}}}")
-    w(f"\\newcommand{{\\JacQ}}{{{num(q, 6)}}}")
-    w(f"\\newcommand{{\\JacRho}}{{{num(rho, 6)}}}")
-    w(f"\\newcommand{{\\JacKap}}{{{k_ap}}}")
     w(f"\\newcommand{{\\JacIt}}{{{it}}}")
     w(f"\\newcommand{{\\JacX}}{{{bmatrix([[v] for v in xj], 10)}}}")
     w(f"\\newcommand{{\\JacErr}}{{{sci(np.max(np.abs(xj - x_star)))}}}")
     w(f"\\newcommand{{\\JacRes}}{{{sci(np.max(np.abs(A @ xj - b)))}}}")
-    B = jacobi_matrix(A)
-    w(f"\\newcommand{{\\JacB}}{{{bmatrix(B, 4)}}}")
-    w(f"\\newcommand{{\\JacG}}{{{bmatrix([[v] for v in b / np.diag(A)], 4)}}}")
     hr = []
     for k, x, d in hist:
         ds = "-" if k == 0 else sci(d)
         hr.append(f"{k} & " + " & ".join(num(v, 6) for v in x) + f" & {ds} \\\\")
     w("\\newcommand{\\JacRows}{" + "\n".join(hr) + "}")
-    # дані для графіка збіжності (pgfplots)
-    w("\\newcommand{\\JacDiffCoords}{" + " ".join(
-        f"({k},{d:.6e})" for k, x, d in hist if k > 0) + "}")
-    w("\\newcommand{\\JacErrCoords}{" + " ".join(
-        f"({k},{np.max(np.abs(x - x_star)):.6e})" for k, x, d in hist) + "}")
-    w("\\newcommand{\\JacBoundCoords}{" + " ".join(
-        f"({k},{q ** k / (1 - q) * np.max(np.abs(hist[1][1] - hist[0][1])):.6e})" for k, x, d in hist) + "}")
     # ітераційні формули
     form = []
     for i in range(n):
