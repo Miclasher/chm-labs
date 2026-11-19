@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 
 SEED = 5            # зерно генератора вузлів за замовчуванням (як у ЛР4)
 A, B = 0.0, 2.0     # проміжок
-N = 10              # кількість відрізків (вузлів N + 1 = 11)
+N = 10               # кількість відрізків (вузлів N + 1 = 11 для N = 10)
 TEX_FILE = "results.tex"
 FIG_DIR = "figures"
 
@@ -34,6 +34,8 @@ FIG_DIR = "figures"
 def f(x):
     return 2.0 ** x
 
+def df(x):
+    return 2.0 ** x * math.log(2)
 
 def d2f(x):
     """Друга похідна: (2^x)'' = 2^x ln^2 2."""
@@ -50,7 +52,7 @@ def generate_nodes(seed=SEED, n=N, a=A, b=B):
         inner = sorted(round(rng.uniform(a, b), 2) for _ in range(n - 1))
         x = [a] + inner + [b]
         h = [x[i + 1] - x[i] for i in range(n)]
-        if min(h) >= 0.08 and max(h) / min(h) >= 2:
+        if min(h) >= 0.8 / n:
             return x
 
 
@@ -60,6 +62,8 @@ def generate_nodes(seed=SEED, n=N, a=A, b=B):
 # ---------------------------------------------------------------------------
 def tridiagonal_solve(low, diag, up, rhs):
     m = len(diag)
+    if m == 0:
+        return [], [], []
     alpha = [0.0] * m
     beta = [0.0] * m
     # прямий хід
@@ -160,6 +164,7 @@ def make_figures(sp, fig_dir=FIG_DIR):
     x, y = sp["x"], sp["y"]
     t = np.linspace(A, B, 2001)
     s0 = np.array([spline_eval(sp, v) for v in t])
+    s1 = np.array([spline_eval(sp, v, 1) for v in t])
     s2 = np.array([spline_eval(sp, v, 2) for v in t])
     plt.rcParams.update({"font.size": 11})
 
@@ -189,7 +194,6 @@ def make_figures(sp, fig_dir=FIG_DIR):
     fig.tight_layout()
     fig.savefig(os.path.join(fig_dir, "error.pdf"))
     plt.close(fig)
-
     # 3) друга похідна
     fig, ax = plt.subplots(figsize=(7, 4.3))
     ax.plot(t, [d2f(v) for v in t], color="#1f77b4", lw=2, label=r"$f''(x)=2^x\ln^2 2$")
@@ -200,6 +204,18 @@ def make_figures(sp, fig_dir=FIG_DIR):
     ax.legend()
     fig.tight_layout()
     fig.savefig(os.path.join(fig_dir, "second_derivative.pdf"))
+    plt.close(fig)
+    # 3) перша похідна
+    fig, ax = plt.subplots(figsize=(7, 4.3))
+    ax.plot(t, [df(v) for v in t], color="#1f77b4", lw=2, label=r"$f'(x)=2^x\ln 2$")
+    ax.plot(t, s1, "--", color="#d62728", lw=1.6, label=r"$s'(x)$")
+    ax.plot(x, [spline_eval(sp, xi, 1) for xi in x], "o", color="black", ms=4, label=r"$s'(x_i)$")
+    ax.set_xlabel("$x$")
+    ax.set_ylabel(r"$s'(x)$")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(fig_dir, "first_derivative.pdf"))
     plt.close(fig)
 
 
@@ -241,13 +257,16 @@ def write_tex(path, seed, sp, checks, errors):
     w("SystemRows", "\n".join(rows))
 
     # перше рівняння системи у розгорнутому вигляді
-    i = 1
-    w("FirstEq",
-      f"&{num(h[1], 2)}\\cdot c_0+2({num(h[1], 2)}+{num(h[2], 2)})\\,c_1+{num(h[2], 2)}\\,c_2\\\\"
-      f"&\\qquad=6\\left(\\frac{{{num(y[2], 6)}-{num(y[1], 6)}}}{{{num(h[2], 2)}}}"
-      f"-\\frac{{{num(y[1], 6)}-{num(y[0], 6)}}}{{{num(h[1], 2)}}}\\right)")
-    w("FirstEqNum",
-      f"{num(S['diag'][0], 2)}\\,c_1+{num(S['up'][0], 2)}\\,c_2={num(S['rhs'][0], 6)}")
+    if n >= 2:
+        w("FirstEq",
+          f"&{num(h[1], 2)}\\cdot c_0+2({num(h[1], 2)}+{num(h[2], 2)})\\,c_1+{num(h[2], 2)}\\,c_2\\\\"
+          f"&\\qquad=6\\left(\\frac{{{num(y[2], 6)}-{num(y[1], 6)}}}{{{num(h[2], 2)}}}"
+          f"-\\frac{{{num(y[1], 6)}-{num(y[0], 6)}}}{{{num(h[1], 2)}}}\\right)")
+        w("FirstEqNum",
+          f"{num(S['diag'][0], 2)}\\,c_1+{num(S['up'][0], 2)}\\,c_2={num(S['rhs'][0], 6)}")
+    else:
+        w("FirstEq", "c_0 = 0, \\quad c_1 = 0")
+        w("FirstEqNum", "0 = 0")
 
     # діагональна перевага
     dom = []
@@ -301,8 +320,8 @@ def write_tex(path, seed, sp, checks, errors):
     w("MaxErr", sci(errors["max"]))
     w("MaxErrX", num(errors["max_x"], 3))
     w("MaxErrInner", sci(errors["max_inner"]))
-    w("InnerFrom", num(x[2], 2))
-    w("InnerTo", num(x[n - 2], 2))
+    w("InnerFrom", num(errors["inner_from"], 2))
+    w("InnerTo", num(errors["inner_to"], 2))
 
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("% Згенеровано lab5.py -- не редагувати вручну\n")
@@ -313,14 +332,18 @@ def write_tex(path, seed, sp, checks, errors):
 def main():
     ap = argparse.ArgumentParser(description="ЛР5: природний кубічний сплайн для 2^x")
     ap.add_argument("--seed", type=int, default=SEED, help="зерно генератора вузлів")
+    ap.add_argument("--n", type=int, default=N, help="кількість відрізків")
     args = ap.parse_args()
 
-    x = generate_nodes(seed=args.seed)
+    if args.n < 1:
+        raise ValueError("Кількість відрізків n має бути >= 1")
+
+    x = generate_nodes(seed=args.seed, n=args.n)
     y = [f(v) for v in x]
     sp = natural_spline(x, y)
     n = len(x) - 1
 
-    print(f"seed = {args.seed}")
+    print(f"seed = {args.seed}, n = {n}")
     print("Вузли:", x)
     print(f"{'i':>2} {'x_i':>6} {'f(x_i)':>10} {'a_i':>10} {'b_i':>10} {'c_i':>10} {'d_i':>10}")
     for i in range(n + 1):
@@ -362,14 +385,28 @@ def main():
     tt = np.linspace(A, B, 20001)
     err = np.array([abs(spline_eval(sp, v) - f(v)) for v in tt])
     k = int(np.argmax(err))
-    inner = (tt >= x[2]) & (tt <= x[n - 2])
-    errors = dict(mid=mid, max=float(err[k]), max_x=float(tt[k]),
-                  max_inner=float(err[inner].max()))
+
+    if n >= 4:
+        inner = (tt >= x[2]) & (tt <= x[n - 2])
+        max_inner = float(err[inner].max())
+        inner_from, inner_to = x[2], x[n - 2]
+    else:
+        max_inner = float(err.max())
+        inner_from, inner_to = x[0], x[n]
+
+    errors = dict(
+        mid=mid,
+        max=float(err[k]),
+        max_x=float(tt[k]),
+        max_inner=max_inner,
+        inner_from=inner_from,
+        inner_to=inner_to,
+    )
     print("Похибка в серединах відрізків:")
     for xm, fm, sm, e in mid:
         print(f"  x = {xm:.3f}  f = {fm:.6f}  s = {sm:.6f}  |s-f| = {e:.2e}")
     print(f"max |s - f| на [0;2] = {errors['max']:.2e} (x = {errors['max_x']:.3f})")
-    print(f"max |s - f| на [{x[2]};{x[n - 2]}] = {errors['max_inner']:.2e}")
+    print(f"max |s - f| на [{inner_from};{inner_to}] = {errors['max_inner']:.2e}")
 
     make_figures(sp)
     write_tex(TEX_FILE, args.seed, sp, checks, errors)
