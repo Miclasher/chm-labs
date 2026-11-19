@@ -40,7 +40,7 @@ def generate_nodes(seed=SEED, n=N, a=A, b=B):
         inner = sorted(round(rng.uniform(a, b), 2) for _ in range(n - 1))
         x = [a] + inner + [b]
         h = [x[i + 1] - x[i] for i in range(n)]
-        if min(h) >= 0.08 and max(h) / min(h) >= 2:
+        if min(h) >= 0.8 / N and max(h) / min(h) >= 2:
             return x
 
 
@@ -130,14 +130,14 @@ def plots(x, y, P, Q, x_star):
 
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     ax.plot(t, f(t), "k-", lw=2.5, alpha=0.35, label=r"$f(x)=2^x$")
-    ax.plot(t, [P(v) for v in t], "b--", lw=1.2, label=r"$P_{10}(x)$")
+    ax.plot(t, [P(v) for v in t], "b--", lw=1.2, label=rf"$P_{{{N}}}(x)$")
     ax.plot(x, y, "ro", ms=5, label="вузли")
     ax.set_xlabel("$x$"); ax.set_ylabel("$y$"); ax.grid(alpha=0.3); ax.legend()
     fig.tight_layout(); fig.savefig("figures/newton.pdf"); plt.close(fig)
 
     err = np.abs(f(t) - np.array([P(v) for v in t]))
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    ax.semilogy(t, err, "b-", lw=1, label=r"$|f(x)-P_{10}(x)|$")
+    ax.semilogy(t, err, "b-", lw=1, label=rf"$|f(x)-P_{{{N}}}(x)|$")
     ax.semilogy(t, bound_direct(x, t), "r--", lw=1, label="теоретична оцінка")
     for v in t_nodes:
         ax.axvline(v, color="gray", lw=0.5, ls=":")
@@ -148,7 +148,7 @@ def plots(x, y, P, Q, x_star):
     s = np.linspace(y[0], y[-1], 801)
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     ax.plot(s, np.log2(s), "k-", lw=2.5, alpha=0.35, label=r"$x(y)=\log_2 y$")
-    ax.plot(s, [Q(v) for v in s], "b--", lw=1.2, label=r"$L_{10}(y)$")
+    ax.plot(s, [Q(v) for v in s], "b--", lw=1.2, label=rf"$L_{{{N}}}(y)$")
     ax.plot(y, x, "ro", ms=5, label="вузли $(y_i, x_i)$")
     ax.axvline(Y_STAR, color="g", lw=0.8, ls="--")
     ax.axhline(x_star, color="g", lw=0.8, ls="--")
@@ -158,7 +158,7 @@ def plots(x, y, P, Q, x_star):
 
     err = np.abs(np.log2(s) - np.array([Q(v) for v in s]))
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    ax.semilogy(s, err, "b-", lw=1, label=r"$|\log_2 y-L_{10}(y)|$")
+    ax.semilogy(s, err, "b-", lw=1, label=rf"$|\log_2 y-L_{{{N}}}(y)|$")
     ax.semilogy(s, bound_inverse(y, s), "r--", lw=1, label="теоретична оцінка")
     for v in y:
         ax.axvline(v, color="gray", lw=0.5, ls=":")
